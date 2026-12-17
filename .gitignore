@@ -1,0 +1,30 @@
+# Local agent and development instructions
+AGENTS.md
+.agents/
+.codex/
+
+# Editors and local environments
+.vscode/
+.idea/
+.venv/
+venv/
+env/
+
+# Python caches and test/tool output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Packaging and build artifacts
+build/
+dist/
+*.egg-info/
+.package-check/
+
+# Local operating-system files
+.DS_Store
+Thumbs.db
