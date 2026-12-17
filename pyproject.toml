@@ -12,7 +12,7 @@ authors = [{ name = "pylog contributors" }]
 dependencies = []
 
 [project.scripts]
-log = "pylog:main"
+pylog = "pylog:main"
 
 [tool.setuptools]
 py-modules = ["pylog"]

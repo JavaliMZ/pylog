@@ -102,7 +102,7 @@ def selected_project_directory() -> tuple[Path, str]:
     logs_directory = load_config()
     project = get_current_project()
     if project is None:
-        raise PylogError("No project selected. Use: log select PROJECT")
+        raise PylogError("No project selected. Use: pylog select PROJECT")
     directory = logs_directory / project
     if directory.is_symlink() or not directory.is_dir():
         raise PylogError(f"Selected project does not exist: {project}")
@@ -312,7 +312,7 @@ def show_log() -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="log", description="Record timestamped Markdown notes by project.")
+    parser = argparse.ArgumentParser(prog="pylog", description="Record timestamped Markdown notes by project.")
     subparsers = parser.add_subparsers(dest="command")
     select_parser = subparsers.add_parser("select", help="select a project")
     select_parser.add_argument("project")

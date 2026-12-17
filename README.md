@@ -1,7 +1,7 @@
 # pylog
 
-`pylog` is a small, local Markdown journal organized by projects. The command is
-`log`; it stores logs under `~/.local/share/pylog/logs` by default.
+`pylog` is a small, local Markdown journal organized by projects. It stores logs
+under `~/.local/share/pylog/logs` by default.
 
 ## Requirements
 
@@ -30,17 +30,17 @@ pipx install .
 If `pipx` is not yet on your system, install it using your distribution's
 package manager or Python installation method, then run `pipx ensurepath`.
 
-The package exposes the `log` command and has no third-party runtime
+The package exposes the `pylog` command and has no third-party runtime
 dependencies.
 
 ## Usage
 
 ```sh
-log select projectA
-log
-log cat
-log list
-log config
+pylog select projectA
+pylog
+pylog cat
+pylog list
+pylog config
 ```
 
 The first run creates `~/.local/share/pylog/config.txt`, whose single line is
@@ -48,7 +48,7 @@ the absolute logs directory. The selected project is persisted in
 `~/.local/share/pylog/current.txt`. Set `EDITOR` to use an explicitly chosen
 editor; Nano is the default.
 
-`log config` prints the active application paths, selected project, editor, and
+`pylog config` prints the active application paths, selected project, editor, and
 viewer configuration without changing anything.
 
 Notes are edited in `pylog.log.tmp`, shifted down two Markdown heading levels,
