@@ -33,17 +33,6 @@ package manager or Python installation method, then run `pipx ensurepath`.
 The package exposes the `log` command and has no third-party runtime
 dependencies.
 
-### Direct user-local installation
-
-The repository also includes a direct installer:
-
-```sh
-./install.sh
-```
-
-The installer places the executable at `~/.local/bin/log` and does not change
-existing logs or Nano configuration. Add `~/.local/bin` to `PATH` if needed.
-
 ## Usage
 
 ```sh
