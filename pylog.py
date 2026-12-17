@@ -20,8 +20,8 @@ APP_NAME = "pylog"
 CONFIG_FILENAME = "config.txt"
 CURRENT_FILENAME = "current.txt"
 DEFAULT_LOGS_DIR_NAME = "logs"
-LOG_FILENAME = "pylog.log"
-TEMP_FILENAME = "pylog.log.tmp"
+LOG_FILENAME = "pylog.md"
+TEMP_FILENAME = "pylog.md.tmp"
 HEADING_RE = re.compile(r"^(?P<indent> {0,3})(?P<marks>#{1,6})(?P<spacing>\s+)(?P<text>.*?)(?P<trailing>\s*)$")
 
 

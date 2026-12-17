@@ -51,8 +51,8 @@ editor; Nano is the default.
 `pylog config` prints the active application paths, selected project, editor, and
 viewer configuration without changing anything.
 
-Notes are edited in `pylog.log.tmp`, shifted down two Markdown heading levels,
-timestamped, and appended to `pylog.log`. Failed editor runs preserve the
+Notes are edited in `pylog.md.tmp`, shifted down two Markdown heading levels,
+timestamped, and appended to `pylog.md`. Failed editor runs preserve the
 temporary file for recovery.
 
 ## Tests

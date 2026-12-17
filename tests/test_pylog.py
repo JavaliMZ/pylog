@@ -40,7 +40,10 @@ class PylogTestCase(unittest.TestCase):
 
     def test_select_creates_project_and_persists_selection(self):
         pylog.select_project("alpha")
+        self.assertEqual(pylog.LOG_FILENAME, "pylog.md")
+        self.assertEqual(pylog.TEMP_FILENAME, "pylog.md.tmp")
         self.assertTrue(pylog.load_config().joinpath("alpha", pylog.LOG_FILENAME).is_file())
+        self.assertFalse(pylog.load_config().joinpath("alpha", "pylog.log").exists())
         self.assertEqual(pylog.get_current_project(), "alpha")
 
     def test_selection_persists_between_calls(self):
