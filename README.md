@@ -21,6 +21,20 @@ Install directly from the GitHub repository:
 pipx install git+https://github.com/JavaliMZ/pylog.git
 ```
 
+After a new version is pushed to GitHub, update an existing installation with:
+
+```sh
+pipx upgrade pylog
+```
+
+The version in `pyproject.toml` must be incremented for each release so pipx
+can detect the update. If the package was installed from a different source,
+reinstall it from GitHub with:
+
+```sh
+pipx install --force git+https://github.com/JavaliMZ/pylog.git
+```
+
 For a local checkout, use:
 
 ```sh
