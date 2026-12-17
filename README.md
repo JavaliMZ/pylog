@@ -15,10 +15,10 @@ Only the Python standard library is used.
 
 ### With pipx
 
-After pushing this repository to GitHub (or another Git host), install it with:
+Install directly from the GitHub repository:
 
 ```sh
-pipx install git+https://github.com/YOUR-USER/YOUR-REPOSITORY.git
+pipx install git+https://github.com/JavaliMZ/pylog.git
 ```
 
 For a local checkout, use:
