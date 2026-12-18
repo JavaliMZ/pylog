@@ -51,6 +51,7 @@ dependencies.
 
 ```sh
 pylog select projectA
+pylog select
 pylog
 pylog cat
 pylog list
@@ -68,6 +69,13 @@ viewer configuration without changing anything.
 Notes are edited in `pylog.md.tmp`, shifted down two Markdown heading levels,
 timestamped, and appended to `pylog.md`. Failed editor runs preserve the
 temporary file for recovery.
+
+Use `pylog select PROJECT` to select or create a project directly. Running
+`pylog select` without a project name opens a keyboard menu for the five most
+recently selected projects. Use the Up/Down arrow keys and Enter to choose;
+press Esc to leave the menu and print the complete project list. Press Q to
+cancel. You can then copy a project name into `pylog select PROJECT`, or create
+a new project with that same command.
 
 ## Tests
 

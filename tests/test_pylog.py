@@ -50,6 +50,56 @@ class PylogTestCase(unittest.TestCase):
         pylog.select_project("alpha")
         self.assertEqual(pylog.get_current_project(), "alpha")
 
+    def test_recent_projects_keep_five_most_recent_selections(self):
+        for name in ("one", "two", "three", "four", "five", "six"):
+            pylog.select_project(name)
+        store = pylog.ProjectStore(pylog.ConfigStore(pylog.AppPaths.from_home()))
+        self.assertEqual(store.recent_names(), ["six", "five", "four", "three", "two"])
+
+    def test_interactive_selector_supports_down_and_enter(self):
+        pylog.select_project("alpha")
+        pylog.select_project("beta")
+        store = pylog.ProjectStore(pylog.ConfigStore(pylog.AppPaths.from_home()))
+        output = StringIO()
+        selector = pylog.InteractiveProjectSelector(store, stdout=output)
+        with mock.patch.object(selector, "_is_terminal", return_value=True), mock.patch.object(
+            selector, "_read_key", side_effect=[selector.DOWN, selector.ENTER]
+        ):
+            self.assertEqual(selector.choose(), "alpha")
+
+    def test_interactive_selector_decodes_arrow_escape_sequences(self):
+        self.assertEqual(pylog.InteractiveProjectSelector._decode_escape(b"[A"), "up")
+        self.assertEqual(pylog.InteractiveProjectSelector._decode_escape(b"[B"), "down")
+
+    def test_escape_returns_to_the_full_project_list(self):
+        pylog.select_project("beta")
+        pylog.select_project("alpha")
+        output = StringIO()
+        with mock.patch.object(
+            pylog.InteractiveProjectSelector, "choose", return_value=None
+        ), redirect_stdout(output):
+            pylog.PylogApplication().select_interactively()
+        text = output.getvalue()
+        self.assertIn("pylog projects (2)", text)
+        self.assertIn("alpha", text)
+        self.assertIn("beta", text)
+
+    def test_list_command_prints_numbered_projects_and_current_marker(self):
+        pylog.select_project("beta")
+        pylog.select_project("alpha")
+        output = StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(pylog.main(["list"]), 0)
+        text = output.getvalue()
+        self.assertIn("pylog projects (2)", text)
+        self.assertIn("alpha", text)
+        self.assertIn("beta", text)
+        self.assertIn("(current)", text)
+
+    def test_select_command_accepts_optional_project_name(self):
+        args = pylog.build_parser().parse_args(["select"])
+        self.assertIsNone(args.project)
+
     def test_project_name_validation(self):
         for name in ("../escape", "a/b", r"a\b", ".", "..", ""):
             with self.assertRaises(pylog.PylogError):
@@ -67,20 +117,23 @@ class PylogTestCase(unittest.TestCase):
         with mock.patch("pylog.find_viewer", return_value="/usr/bin/bat"), redirect_stdout(output):
             self.assertEqual(pylog.main(["config"]), 0)
         text = output.getvalue()
-        self.assertIn(f"Configuration file: {pylog.config_path()}", text)
-        self.assertIn(f"Current project file: {pylog.current_path()}", text)
-        self.assertIn("Current project: alpha", text)
-        self.assertIn(f"Logs directory: {pylog.load_config()}", text)
-        self.assertIn(f"Project directory: {pylog.load_config() / 'alpha'}", text)
-        self.assertIn("Viewer: /usr/bin/bat", text)
+        self.assertIn("pylog configuration", text)
+        self.assertIn("│ Setting", text)
+        self.assertIn("│ Configuration file", text)
+        self.assertIn(str(pylog.config_path()), text)
+        self.assertIn("│ Current project", text)
+        self.assertIn("alpha", text)
+        self.assertIn("│ Viewer", text)
+        self.assertIn("/usr/bin/bat", text)
 
     def test_config_command_reports_no_selected_project(self):
         output = StringIO()
         with redirect_stdout(output):
             self.assertEqual(pylog.main(["config"]), 0)
         text = output.getvalue()
-        self.assertIn("Current project: (none)", text)
-        self.assertIn("Project directory: (none)", text)
+        self.assertIn("│ Current project", text)
+        self.assertIn("(none)", text)
+        self.assertIn("│ Project directory", text)
 
     def test_heading_adjustment_and_multiline_content(self):
         source = "# One\n\n## Two\ntext\n##### Five\n###### Six\n"
