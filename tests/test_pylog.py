@@ -137,16 +137,16 @@ class PylogTestCase(unittest.TestCase):
 
     def test_heading_adjustment_and_multiline_content(self):
         source = "# One\n\n## Two\ntext\n##### Five\n###### Six\n"
-        expected = "### One\n\n#### Two\ntext\n###### Five\n###### Six\n"
+        expected = "## One\n\n### Two\ntext\n###### Five\n###### Six\n"
         self.assertEqual(pylog.adjust_headings(source), expected)
 
     def test_fenced_code_is_preserved(self):
         source = "```markdown\n# not a heading\n```\n# real\n"
-        self.assertEqual(pylog.adjust_headings(source), "```markdown\n# not a heading\n```\n### real\n")
+        self.assertEqual(pylog.adjust_headings(source), "```markdown\n# not a heading\n```\n## real\n")
 
     def test_inline_code_is_preserved(self):
         source = "Use `# inline` here.\n# Real\n"
-        self.assertEqual(pylog.adjust_headings(source), "Use `# inline` here.\n### Real\n")
+        self.assertEqual(pylog.adjust_headings(source), "Use `# inline` here.\n## Real\n")
 
     def test_timestamp_format(self):
         with mock.patch("pylog.datetime") as date:
@@ -160,9 +160,71 @@ class PylogTestCase(unittest.TestCase):
         pylog.append_entry(log_file, "alpha", "## Second", "2026-12-17 - 04:05:06")
         content = log_file.read_text()
         self.assertIn("# alpha", content)
-        self.assertIn("### First", content)
-        self.assertIn("#### Second", content)
+        self.assertIn("> 2026-12-17 - 01:02:03", content)
+        self.assertIn("> 2026-12-17 - 04:05:06", content)
+        self.assertNotIn("## 2026-12-17", content)
+        self.assertIn("## First", content)
+        self.assertIn("### Second", content)
         self.assertEqual(content.count("# alpha"), 1)
+
+    def test_timestamp_follows_user_title(self):
+        log_file = Path(self.home.name) / "log.md"
+        pylog.append_entry(log_file, "alpha", "# First\nDetails", "2026-12-17 - 01:02:03")
+        self.assertEqual(
+            log_file.read_text(),
+            "# alpha\n\n## First\n\n> 2026-12-17 - 01:02:03\n\nDetails\n",
+        )
+
+    def test_missing_user_title_gets_default_entry_title(self):
+        log_file = Path(self.home.name) / "log.md"
+        pylog.append_entry(log_file, "alpha", "Details", "2026-12-17 - 01:02:03")
+        self.assertEqual(
+            log_file.read_text(),
+            "# alpha\n\n### New Entry\n\n> 2026-12-17 - 01:02:03\n\nDetails\n",
+        )
+
+    def test_editor_template_contains_project_and_latest_subtitle(self):
+        log_file = Path(self.home.name) / "log.md"
+        log_file.write_text("# alpha\n\n## Previous title\n\n### Previous subtitle\n")
+        service = pylog.MarkdownService()
+        self.assertEqual(
+            service.editor_template(log_file, "alpha"),
+            "# alpha\n\n## Previous title\n\n---------------------------------------\n\n",
+        )
+
+    def test_editor_template_defaults_without_previous_subtitle(self):
+        log_file = Path(self.home.name) / "log.md"
+        self.assertEqual(
+            pylog.MarkdownService().editor_template(log_file, "alpha"),
+            "# alpha\n\n## New Entry\n\n---------------------------------------\n\n",
+        )
+
+    def test_unchanged_editor_references_are_not_logged(self):
+        log_file = Path(self.home.name) / "log.md"
+        service = pylog.MarkdownService()
+        template = service.editor_template(log_file, "alpha")
+        self.assertEqual(
+            service.extract_editor_content(template + "Details", log_file, "alpha"),
+            "Details",
+        )
+
+    def test_changed_editor_reference_is_logged(self):
+        log_file = Path(self.home.name) / "log.md"
+        service = pylog.MarkdownService()
+        edited = "# alpha\n\n## Updated subtitle\n\n---------------------------------------\n\nDetails"
+        self.assertEqual(
+            service.extract_editor_content(edited, log_file, "alpha"),
+            "## Updated subtitle\n\nDetails",
+        )
+
+    def test_changed_editor_subtitle_becomes_entry_heading(self):
+        log_file = Path(self.home.name) / "log.md"
+        log_file.write_text("# alpha\n\n## Previous subtitle\n")
+        service = pylog.MarkdownService()
+        edited = "# alpha\n\n## Updated subtitle\n\n---------------------------------------\n\nDetails"
+        content = service.extract_editor_content(edited, log_file, "alpha")
+        service.append(log_file, "alpha", content, "2026-12-17 - 01:02:03")
+        self.assertIn("### Updated subtitle\n\n> 2026-12-17 - 01:02:03", log_file.read_text())
 
     def test_existing_temporary_file_is_recovered(self):
         pylog.select_project("alpha")
@@ -173,13 +235,15 @@ class PylogTestCase(unittest.TestCase):
         ):
             pylog.open_note()
         self.assertFalse(temp_file.exists())
-        self.assertIn("### recovered", (pylog.load_config() / "alpha" / pylog.LOG_FILENAME).read_text())
+        self.assertIn("## recovered", (pylog.load_config() / "alpha" / pylog.LOG_FILENAME).read_text())
 
     def test_empty_temporary_file_is_removed(self):
         pylog.select_project("alpha")
         temp_file = pylog.load_config() / "alpha" / pylog.TEMP_FILENAME
         with mock.patch("pylog.find_editor", return_value=["editor"]), mock.patch(
-            "pylog.subprocess.run", return_value=mock.Mock(returncode=0)
+            "pylog.subprocess.run", side_effect=lambda command: (
+                temp_file.write_text(""), mock.Mock(returncode=0)
+            )[1]
         ):
             pylog.open_note()
         self.assertFalse(temp_file.exists())

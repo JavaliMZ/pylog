@@ -25,6 +25,7 @@ MAX_RECENT_PROJECTS = 5
 DEFAULT_LOGS_DIR_NAME = "logs"
 LOG_FILENAME = "pylog.md"
 TEMP_FILENAME = "pylog.md.tmp"
+EDITOR_SEPARATOR = "---------------------------------------"
 HEADING_RE = re.compile(
     r"^(?P<indent> {0,3})(?P<marks>#{1,6})(?P<spacing>\s+)(?P<text>.*?)(?P<trailing>\s*)$"
 )
@@ -375,7 +376,7 @@ class MarkdownService:
                 continue
             match = HEADING_RE.match(content)
             if match:
-                level = min(6, len(match.group("marks")) + 2)
+                level = min(6, len(match.group("marks")) + 1)
                 content = (
                     f"{match.group('indent')}{'#' * level}{match.group('spacing')}"
                     f"{match.group('text')}{match.group('trailing')}"
@@ -388,13 +389,101 @@ class MarkdownService:
     def process(self, text: str) -> str:
         return self.adjust_headings(text)
 
+    def editor_template(self, log_file: Path, project: str) -> str:
+        subtitle = self.latest_subtitle(log_file)
+        return f"# {project}\n\n{subtitle}\n\n{EDITOR_SEPARATOR}\n\n"
+
+    def latest_subtitle(self, log_file: Path) -> str:
+        if not log_file.exists():
+            return "## New Entry"
+        try:
+            text = log_file.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise PylogError(f"Unable to read log file: {exc}") from exc
+
+        latest: str | None = None
+        fence: str | None = None
+        for line in text.splitlines():
+            fence_match = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+            if fence is not None:
+                if (
+                    fence_match
+                    and fence_match.group(1)[0] == fence[0]
+                    and len(fence_match.group(1)) >= len(fence)
+                ):
+                    fence = None
+                continue
+            if fence_match:
+                fence = fence_match.group(1)
+                continue
+            match = HEADING_RE.match(line)
+            if match and len(match.group("marks")) == 2:
+                latest = line
+        return latest or "## New Entry"
+
+    def extract_editor_content(
+        self, text: str, log_file: Path, project: str
+    ) -> str:
+        lines = text.splitlines()
+        try:
+            separator_index = next(
+                index
+                for index, line in enumerate(lines)
+                if line.strip() == EDITOR_SEPARATOR
+            )
+        except StopIteration:
+            return text
+
+        reference_lines = lines[:separator_index]
+        reference = "\n".join(reference_lines).strip()
+        expected = f"# {project}\n\n{self.latest_subtitle(log_file)}"
+        body = "\n".join(lines[separator_index + 1:]).strip()
+        if reference != expected:
+            expected_lines = expected.splitlines()
+            changed_lines = [
+                line
+                for index, line in enumerate(reference_lines)
+                if index >= len(expected_lines) or line != expected_lines[index]
+            ]
+            changed_reference = "\n".join(changed_lines).strip()
+            if changed_reference and body:
+                return f"{changed_reference}\n\n{body}"
+            return changed_reference or body
+        return body
+
+    def _add_entry_metadata(self, text: str, entry_time: str) -> str:
+        lines = text.splitlines()
+        fence: str | None = None
+        for index, line in enumerate(lines):
+            fence_match = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+            if fence is not None:
+                if (
+                    fence_match
+                    and fence_match.group(1)[0] == fence[0]
+                    and len(fence_match.group(1)) >= len(fence)
+                ):
+                    fence = None
+                continue
+            if fence_match:
+                fence = fence_match.group(1)
+                continue
+            if HEADING_RE.match(line):
+                while index + 1 < len(lines) and lines[index + 1] == "":
+                    lines.pop(index + 1)
+                lines[index + 1:index + 1] = ["", f"> {entry_time}", ""]
+                return "\n".join(lines) + "\n"
+
+        return f"## New Entry\n\n> {entry_time}\n\n{text}\n"
+
     def append(self, log_file: Path, project: str, text: str, entry_time: str) -> None:
         processed = self.process(text).strip()
         if not processed:
             return
+        if not any(HEADING_RE.match(line) for line in processed.splitlines()):
+            processed = f"### New Entry\n\n{processed}"
         try:
             existing = log_file.read_text(encoding="utf-8") if log_file.exists() else ""
-            entry = f"## {entry_time}\n\n{processed}\n"
+            entry = self._add_entry_metadata(processed, entry_time)
             new_content = (
                 existing.rstrip() + "\n\n" + entry
                 if existing
@@ -582,7 +671,9 @@ class PylogApplication:
             if temporary_file.exists():
                 print("Warning: recovering existing temporary content.", file=sys.stderr)
             else:
-                temporary_file.touch()
+                temporary_file.write_text(
+                    self.markdown.editor_template(log_file, project), encoding="utf-8"
+                )
         except OSError as exc:
             raise PylogError(f"Unable to create temporary file: {exc}") from exc
 
@@ -596,6 +687,7 @@ class PylogApplication:
             content = temporary_file.read_text(encoding="utf-8")
         except OSError as exc:
             raise PylogError(f"Unable to read temporary file: {exc}") from exc
+        content = self.markdown.extract_editor_content(content, log_file, project)
         if not content.strip():
             self._remove_temporary(temporary_file, "empty temporary file")
             return

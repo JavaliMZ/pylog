@@ -66,9 +66,14 @@ editor; Nano is the default.
 `pylog config` prints the active application paths, selected project, editor, and
 viewer configuration without changing anything.
 
-Notes are edited in `pylog.md.tmp`, shifted down two Markdown heading levels,
-timestamped, and appended to `pylog.md`. Failed editor runs preserve the
+Notes are edited in `pylog.md.tmp`, shifted down one Markdown heading level,
+given a title and timestamp, and appended to `pylog.md`. Failed editor runs preserve the
 temporary file for recovery.
+
+When editing a new note, the temporary file shows the project title, the most recent
+level-two subtitle, and a separator for reference. Unchanged reference lines are not
+saved again. If no new title is written, the entry uses `### New Entry`; edited
+reference lines are saved with the entry.
 
 Use `pylog select PROJECT` to select or create a project directly. Running
 `pylog select` without a project name opens a keyboard menu for the five most
