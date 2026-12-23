@@ -640,7 +640,8 @@ class Viewer:
                     executable,
                     "--language",
                     "markdown",
-                    "--paging=auto",
+                    "--paging=never",
+                    "--color=always",
                     "--style=numbers",
                     str(log_file),
                 ]

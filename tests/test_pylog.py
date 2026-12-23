@@ -291,7 +291,8 @@ class PylogTestCase(unittest.TestCase):
         ) as run:
             self.assertEqual(pylog.show_log(), 0)
         run.assert_called_once_with([
-            "/usr/bin/bat", "--language", "markdown", "--paging=auto", "--style=numbers",
+            "/usr/bin/bat", "--language", "markdown", "--paging=never", "--color=always",
+            "--style=numbers",
             str(pylog.load_config() / "alpha" / pylog.LOG_FILENAME),
         ])
 
