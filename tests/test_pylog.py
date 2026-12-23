@@ -180,7 +180,7 @@ class PylogTestCase(unittest.TestCase):
         pylog.append_entry(log_file, "alpha", "Details", "2026-12-17 - 01:02:03")
         self.assertEqual(
             log_file.read_text(),
-            "# alpha\n\n### New Entry\n\n> 2026-12-17 - 01:02:03\n\nDetails\n",
+            "# alpha\n\n> 2026-12-17 - 01:02:03\n\nDetails\n",
         )
 
     def test_editor_template_contains_project_and_latest_subtitle(self):
@@ -196,7 +196,7 @@ class PylogTestCase(unittest.TestCase):
         log_file = Path(self.home.name) / "log.md"
         self.assertEqual(
             pylog.MarkdownService().editor_template(log_file, "alpha"),
-            "# alpha\n\n## New Entry\n\n---------------------------------------\n\n",
+            "# alpha\n\n---------------------------------------\n\n",
         )
 
     def test_unchanged_editor_references_are_not_logged(self):
@@ -258,6 +258,15 @@ class PylogTestCase(unittest.TestCase):
             with self.assertRaises(pylog.PylogError):
                 pylog.open_note()
         self.assertTrue(temp_file.exists())
+
+    def test_nano_opens_at_end_of_temporary_file(self):
+        temp_file = Path(self.home.name) / "pylog.md.tmp"
+        temp_file.write_text("first line\nsecond line\n")
+        with mock.patch("pylog.markdown_syntax_available", return_value=False), mock.patch(
+            "pylog.subprocess.run", return_value=mock.Mock(returncode=0)
+        ) as run:
+            self.assertEqual(pylog.Editor(lambda: ["nano"]).run(temp_file), 0)
+        run.assert_called_once_with(["nano", "+3,1", str(temp_file)])
 
     @mock.patch("pylog.shutil.which")
     def test_viewer_detection_prefers_batcat(self, which):

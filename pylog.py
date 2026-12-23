@@ -391,11 +391,14 @@ class MarkdownService:
 
     def editor_template(self, log_file: Path, project: str) -> str:
         subtitle = self.latest_subtitle(log_file)
-        return f"# {project}\n\n{subtitle}\n\n{EDITOR_SEPARATOR}\n\n"
+        reference = f"# {project}"
+        if subtitle is not None:
+            reference += f"\n\n{subtitle}"
+        return f"{reference}\n\n{EDITOR_SEPARATOR}\n\n"
 
-    def latest_subtitle(self, log_file: Path) -> str:
+    def latest_subtitle(self, log_file: Path) -> str | None:
         if not log_file.exists():
-            return "## New Entry"
+            return None
         try:
             text = log_file.read_text(encoding="utf-8")
         except OSError as exc:
@@ -419,7 +422,7 @@ class MarkdownService:
             match = HEADING_RE.match(line)
             if match and len(match.group("marks")) == 2:
                 latest = line
-        return latest or "## New Entry"
+        return latest
 
     def extract_editor_content(
         self, text: str, log_file: Path, project: str
@@ -436,7 +439,10 @@ class MarkdownService:
 
         reference_lines = lines[:separator_index]
         reference = "\n".join(reference_lines).strip()
-        expected = f"# {project}\n\n{self.latest_subtitle(log_file)}"
+        expected = f"# {project}"
+        subtitle = self.latest_subtitle(log_file)
+        if subtitle is not None:
+            expected += f"\n\n{subtitle}"
         body = "\n".join(lines[separator_index + 1:]).strip()
         if reference != expected:
             expected_lines = expected.splitlines()
@@ -473,14 +479,12 @@ class MarkdownService:
                 lines[index + 1:index + 1] = ["", f"> {entry_time}", ""]
                 return "\n".join(lines) + "\n"
 
-        return f"## New Entry\n\n> {entry_time}\n\n{text}\n"
+        return f"> {entry_time}\n\n{text}\n"
 
     def append(self, log_file: Path, project: str, text: str, entry_time: str) -> None:
         processed = self.process(text).strip()
         if not processed:
             return
-        if not any(HEADING_RE.match(line) for line in processed.splitlines()):
-            processed = f"### New Entry\n\n{processed}"
         try:
             existing = log_file.read_text(encoding="utf-8") if log_file.exists() else ""
             entry = self._add_entry_metadata(processed, entry_time)
@@ -532,6 +536,13 @@ class Editor:
                     "continuing without highlighting.",
                     file=sys.stderr,
                 )
+            try:
+                content = temporary_file.read_text(encoding="utf-8")
+            except OSError as exc:
+                raise PylogError(f"Unable to read temporary file: {exc}") from exc
+            line = content.count("\n") + 1
+            column = len(content.rsplit("\n", 1)[-1]) + 1
+            command.append(f"+{line},{column}")
         command.append(str(temporary_file))
         try:
             return subprocess.run(command).returncode

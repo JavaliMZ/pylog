@@ -72,8 +72,8 @@ temporary file for recovery.
 
 When editing a new note, the temporary file shows the project title, the most recent
 level-two subtitle, and a separator for reference. Unchanged reference lines are not
-saved again. If no new title is written, the entry uses `### New Entry`; edited
-reference lines are saved with the entry.
+saved again. If no new title is written, only the timestamp identifies the new
+entry; edited reference lines are saved with the entry.
 
 Use `pylog select PROJECT` to select or create a project directly. Running
 `pylog select` without a project name opens a keyboard menu for the five most
