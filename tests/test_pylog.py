@@ -214,7 +214,7 @@ class PylogTestCase(unittest.TestCase):
         edited = "# alpha\n\n## Updated subtitle\n\n---------------------------------------\n\nDetails"
         self.assertEqual(
             service.extract_editor_content(edited, log_file, "alpha"),
-            "## Updated subtitle\n\nDetails",
+            "Details",
         )
 
     def test_changed_editor_subtitle_becomes_entry_heading(self):
@@ -222,9 +222,15 @@ class PylogTestCase(unittest.TestCase):
         log_file.write_text("# alpha\n\n## Previous subtitle\n")
         service = pylog.MarkdownService()
         edited = "# alpha\n\n## Updated subtitle\n\n---------------------------------------\n\nDetails"
+        service.replace_latest_subtitle(
+            log_file, service.edited_subtitle(edited, log_file, "alpha")
+        )
         content = service.extract_editor_content(edited, log_file, "alpha")
         service.append(log_file, "alpha", content, "2026-12-17 - 01:02:03")
-        self.assertIn("### Updated subtitle\n\n> 2026-12-17 - 01:02:03", log_file.read_text())
+        saved = log_file.read_text()
+        self.assertIn("## Updated subtitle", saved)
+        self.assertNotIn("### Updated subtitle", saved)
+        self.assertIn("> 2026-12-17 - 01:02:03\n\nDetails", saved)
 
     def test_existing_temporary_file_is_recovered(self):
         pylog.select_project("alpha")

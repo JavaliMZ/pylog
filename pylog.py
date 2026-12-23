@@ -437,25 +437,92 @@ class MarkdownService:
         except StopIteration:
             return text
 
-        reference_lines = lines[:separator_index]
-        reference = "\n".join(reference_lines).strip()
-        expected = f"# {project}"
-        subtitle = self.latest_subtitle(log_file)
-        if subtitle is not None:
-            expected += f"\n\n{subtitle}"
         body = "\n".join(lines[separator_index + 1:]).strip()
-        if reference != expected:
-            expected_lines = expected.splitlines()
-            changed_lines = [
-                line
-                for index, line in enumerate(reference_lines)
-                if index >= len(expected_lines) or line != expected_lines[index]
-            ]
-            changed_reference = "\n".join(changed_lines).strip()
-            if changed_reference and body:
-                return f"{changed_reference}\n\n{body}"
-            return changed_reference or body
         return body
+
+    def edited_subtitle(
+        self, text: str, log_file: Path, project: str
+    ) -> str | None:
+        lines = text.splitlines()
+        try:
+            separator_index = next(
+                index
+                for index, line in enumerate(lines)
+                if line.strip() == EDITOR_SEPARATOR
+            )
+        except StopIteration:
+            return None
+
+        subtitle_lines = [
+            line
+            for line in lines[:separator_index]
+            if (match := HEADING_RE.match(line))
+            and len(match.group("marks")) == 2
+        ]
+        current = self.latest_subtitle(log_file)
+        if subtitle_lines and subtitle_lines[-1] != current:
+            return subtitle_lines[-1]
+        if current is None and subtitle_lines:
+            return subtitle_lines[-1]
+        return None
+
+    def replace_latest_subtitle(self, log_file: Path, subtitle: str) -> None:
+        try:
+            lines = log_file.read_text(encoding="utf-8").splitlines(keepends=True)
+        except OSError as exc:
+            raise PylogError(f"Unable to read log file: {exc}") from exc
+
+        latest_index: int | None = None
+        fence: str | None = None
+        for index, line in enumerate(lines):
+            content = line.rstrip("\r\n")
+            fence_match = re.match(r"^ {0,3}(`{3,}|~{3,})", content)
+            if fence is not None:
+                if (
+                    fence_match
+                    and fence_match.group(1)[0] == fence[0]
+                    and len(fence_match.group(1)) >= len(fence)
+                ):
+                    fence = None
+                continue
+            if fence_match:
+                fence = fence_match.group(1)
+                continue
+            match = HEADING_RE.match(content)
+            if match and len(match.group("marks")) == 2:
+                latest_index = index
+
+        if latest_index is None:
+            return
+        newline = lines[latest_index][len(lines[latest_index].rstrip("\r\n")) :]
+        lines[latest_index] = subtitle + (newline or "\n")
+        self._write_atomically(log_file, "".join(lines))
+
+    @staticmethod
+    def _write_atomically(path: Path, content: str) -> None:
+        temporary_name: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=path.parent,
+                prefix=f".{path.name}.",
+                delete=False,
+            ) as output:
+                temporary_name = output.name
+                output.write(content)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary_name, path)
+            temporary_name = None
+        except OSError as exc:
+            raise PylogError(f"Unable to write log file: {exc}") from exc
+        finally:
+            if temporary_name is not None:
+                try:
+                    Path(temporary_name).unlink()
+                except OSError:
+                    pass
 
     def _add_entry_metadata(self, text: str, entry_time: str) -> str:
         lines = text.splitlines()
@@ -698,6 +765,9 @@ class PylogApplication:
             content = temporary_file.read_text(encoding="utf-8")
         except OSError as exc:
             raise PylogError(f"Unable to read temporary file: {exc}") from exc
+        edited_subtitle = self.markdown.edited_subtitle(content, log_file, project)
+        if edited_subtitle is not None:
+            self.markdown.replace_latest_subtitle(log_file, edited_subtitle)
         content = self.markdown.extract_editor_content(content, log_file, project)
         if not content.strip():
             self._remove_temporary(temporary_file, "empty temporary file")
